@@ -5,8 +5,9 @@ A web app to track monthly spending against a budget. Built with plain HTML, CSS
 ## Features
 - Sign up, log in and "Remember me"
 - Reset a forgotten password with a recovery code
-- Set and edit a monthly budget, with a warning at 80%
-- Add, edit, delete and search expenses with your own categories
+- A separate budget for each month, with a warning at 80%
+- Five colour themes
+- Add, edit, delete and search expenses by category
 - Pie chart of spending by category
 - Works on phones and laptops
 

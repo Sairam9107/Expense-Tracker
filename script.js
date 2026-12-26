@@ -96,6 +96,8 @@ function showAuth(m) {
   $("pass").autocomplete = m === "login" ? "current-password" : "new-password";
   $("pass").value = "";
   $("code").value = "";
+  $("pass").type = "password";
+  $("show").checked = false;
   $("alinks").innerHTML = c.links
     .map(([to, t]) => `<button type="button" class="link" data-mode="${to}">${t}</button>`)
     .join("");
@@ -125,8 +127,8 @@ $("aform").onsubmit = async (e) => {
     list = users();
   const u = list.find((u) => u.name.toLowerCase() === name.toLowerCase());
   if (mode === "login") {
-    if (!u || u.hash !== (await hash(u.salt + pass)))
-      return toast("Wrong username or password", true);
+    if (!u) return toast("No account with this name in this browser. Please sign up", true);
+    if (u.hash !== (await hash(u.salt + pass))) return toast("Wrong password", true);
     setSession(u.name, remember);
     login(u);
     if (!u.codeHash) await giveCode(u.name);
@@ -153,6 +155,42 @@ $("aform").onsubmit = async (e) => {
 };
 
 /* ---------- app ---------- */
+const CATEGORIES = ["Food and Drinks", "Travel", "Clothes", "Groceries", "Other"];
+const budgetNow = () => data.budgets[$("month").value] || 0;
+const monthName = () =>
+  new Date($("month").value + "-15").toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+
+// Older saves had one budget for all months: keep it for the current month only
+function upgrade() {
+  if (!data.budgets) {
+    data.budgets = data.budget ? { [today().slice(0, 7)]: data.budget } : {};
+    delete data.budget;
+  }
+  data.items.forEach((x) => {
+    if (x.cat === "Food") x.cat = "Food and Drinks";
+  });
+}
+
+/* ---------- themes ---------- */
+const THEMES = {
+  midnight: "🌌 Midnight",
+  ocean: "🌊 Ocean",
+  sunset: "🌅 Sunset",
+  forest: "🌲 Forest",
+  light: "☀️ Light",
+};
+function setTheme(name) {
+  if (!THEMES[name]) name = "midnight";
+  document.documentElement.dataset.skin = name;
+  write("expense-theme", name);
+  $("themes").innerHTML = Object.entries(THEMES)
+    .map(([k, label]) => `<button data-skin="${k}" aria-pressed="${k === name}">${label}</button>`)
+    .join("");
+}
+setTheme(read("expense-theme"));
 const PAGES = {
   dashboard: "Your dashboard",
   expenses: "All expenses of the month",
@@ -168,9 +206,10 @@ function login(u) {
   data = read(key());
   if (!data) {
     const old = read("expense-v1");
-    data = old && users().length === 1 ? old : { budget: 0, items: [] };
-    save();
+    data = old && users().length === 1 ? old : { budgets: {}, items: [] };
   }
+  upgrade();
+  save();
   $("auth").hidden = true;
   $("app").hidden = false;
   $("dock").hidden = false;
@@ -207,13 +246,15 @@ function render(animate) {
   $("month").max = today().slice(0, 7);
   const items = data.items.filter((x) => x.date.startsWith($("month").value));
   const total = round(items.reduce((s, x) => s + x.amount, 0)),
-    left = round(data.budget - total);
+    budget = budgetNow(),
+    left = round(budget - total);
   $("spent").textContent = money(total);
   $("count").textContent = items.length + " expense" + (items.length === 1 ? "" : "s");
-  $("budget").textContent = money(data.budget);
-  $("left").textContent = data.budget ? money(left) : "Not set";
-  $("left").style.color = data.budget && left < 0 ? "var(--bad)" : "var(--ok)";
-  const used = data.budget ? (total / data.budget) * 100 : 0;
+  $("budget").textContent = money(budget);
+  $("blabel").textContent = "🎯 Budget for " + monthName();
+  $("left").textContent = budget ? money(left) : "Not set";
+  $("left").style.color = budget && left < 0 ? "var(--bad)" : "var(--ok)";
+  const used = budget ? (total / budget) * 100 : 0;
   $("meter").style.transform = `scaleX(${Math.min(1, used / 100)})`;
   $("warn").hidden = used < 80;
   $("warn").textContent =
@@ -269,22 +310,10 @@ function openExpense(item) {
   $("esave").textContent = item ? "Save changes" : "Add expense";
   $("desc").value = item ? item.title : "";
   $("amount").value = item ? item.amount : "";
-  $("cat").value = item ? item.cat : "";
+  $("cat").value = item ? (CATEGORIES.includes(item.cat) ? item.cat : "Other") : "";
   $("date").value = item ? item.date : today();
   $("date").max = today();
-  $("cats").innerHTML = [
-    ...new Set([
-      "Food",
-      "Travel",
-      "Shopping",
-      "Bills",
-      "Study",
-      "Fun",
-      ...data.items.map((x) => x.cat),
-    ]),
-  ]
-    .map((c) => `<option value="${esc(c)}">`)
-    .join("");
+
   $("edlg").showModal();
 }
 
@@ -293,14 +322,13 @@ $("eform").onsubmit = (e) => {
   const title = $("desc").value.trim(),
     amount = round(+$("amount").value),
     date = $("date").value;
-  let cat = $("cat").value.trim();
+  const cat = $("cat").value;
   if (!title) return toast("Type a description", true);
   if (!(amount > 0 && amount <= 1e9)) return toast("Enter an amount above 0", true);
-  if (!cat) return toast("Type a category", true);
+  if (!cat) return toast("Select a category", true);
   if (!date || date < "2000-01-01" || date > today())
     return toast("Date must be from 2000 to today", true);
-  const known = data.items.find((x) => x.cat.toLowerCase() === cat.toLowerCase());
-  cat = known ? known.cat : cat[0].toUpperCase() + cat.slice(1);
+
   data.items = data.items
     .filter((x) => x.id !== editing)
     .concat({ id: editing || Date.now(), title, amount, cat, date });
@@ -315,7 +343,7 @@ $("bform").onsubmit = (e) => {
   e.preventDefault();
   const v = $("binput").value;
   if (v === "" || !(+v >= 0 && +v <= 1e9)) return toast("Enter a budget of 0 or more", true);
-  data.budget = round(+v);
+  data.budgets[$("month").value] = round(+v);
   save();
   $("bdlg").close();
   render();
@@ -325,7 +353,8 @@ $("bform").onsubmit = (e) => {
 const actions = {
   add: () => openExpense(),
   budget: () => {
-    $("binput").value = data.budget || "";
+    $("btitle").textContent = "Budget for " + monthName();
+    $("binput").value = budgetNow() || "";
     $("bdlg").showModal();
   },
   logout: () => {
@@ -338,12 +367,12 @@ const actions = {
     const month = today().slice(0, 7),
       day = new Date().getDate();
     [
-      ["Canteen lunch", 120, "Food"],
+      ["Canteen lunch", 120, "Food and Drinks"],
       ["Metro card", 500, "Travel"],
-      ["Python book", 450, "Study"],
-      ["Mobile recharge", 299, "Bills"],
-      ["Movie night", 350, "Fun"],
-      ["New shoes", 1800, "Shopping"],
+      ["Vegetables and milk", 450, "Groceries"],
+      ["Mobile recharge", 299, "Other"],
+      ["Movie night", 350, "Other"],
+      ["New shoes", 1800, "Clothes"],
     ].forEach(([title, amount, cat], i) =>
       data.items.push({
         id: Date.now() + i,
@@ -353,7 +382,7 @@ const actions = {
         date: `${month}-${pad(Math.max(1, day - i * 3))}`,
       }),
     );
-    if (!data.budget) data.budget = 8000;
+    if (!data.budgets[month]) data.budgets[month] = 8000;
     save();
     $("month").value = month;
     go("dashboard");
@@ -373,6 +402,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => bubble.remove(), 600);
   const d = b.dataset;
   if (d.mode) showAuth(d.mode);
+  if (d.skin) setTheme(d.skin);
   if (d.page) go(d.page);
   if (d.act) actions[d.act]();
   if ("close" in d) b.closest("dialog").close();
@@ -389,6 +419,7 @@ $("month").onchange = () => {
   render(true);
 };
 $("search").oninput = () => renderList();
+$("show").onchange = () => ($("pass").type = $("show").checked ? "text" : "password");
 $("copy").onclick = () =>
   navigator.clipboard.writeText($("rcode").textContent).then(
     () => toast("Copied ✓"),
