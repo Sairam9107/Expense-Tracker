@@ -20,20 +20,17 @@
           <p class="mute" id="asub" style="margin: 4px 0 18px"></p>
         </div>
         <div class="card">
-          <div class="mail" id="mail" hidden></div>
           <form id="aform" novalidate>
             <label data-f="user"
               >Username<input id="user" autocomplete="username" maxlength="30"
             /></label>
-            <label data-f="email"
-              >Email<input id="email" type="email" autocomplete="email" maxlength="80"
-            /></label>
             <label data-f="code"
-              >6 digit code<input
+              >Recovery code<input
                 id="code"
-                inputmode="numeric"
-                maxlength="6"
-                autocomplete="one-time-code"
+                maxlength="12"
+                autocomplete="off"
+                autocapitalize="characters"
+                placeholder="XXXX-XXXX"
             /></label>
             <label data-f="pass"
               ><span id="plabel">Password</span><input id="pass" type="password" maxlength="60"
@@ -109,7 +106,8 @@
             <p id="who" style="overflow-wrap: anywhere"></p>
             <p class="mute" style="margin: 8px 0 14px">Saved only in this browser.</p>
             <div class="acts">
-              <button data-act="sample">✨ Add sample expenses</button
+              <button data-act="newcode">🔑 New recovery code</button
+              ><button data-act="sample">✨ Add sample expenses</button
               ><button data-act="logout">🚪 Log out</button>
             </div>
           </div>
@@ -159,6 +157,15 @@
           ><button class="primary">Save budget</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="cdlg">
+      <h2>Save your recovery code</h2>
+      <p class="mute">You need it if you forget your password. It is shown only now.</p>
+      <div class="code" id="rcode"></div>
+      <div class="acts">
+        <button type="button" id="copy">📋 Copy</button
+        ><button type="button" class="primary" data-close>I saved it</button>
+      </div>
     </dialog>
     <div id="toast" role="status" popover="manual"></div>
     <script src="script.js"></script>

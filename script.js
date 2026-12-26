@@ -66,25 +66,18 @@ const MODES = {
   },
   signup: {
     sub: "Create your account.",
-    fields: ["user", "email", "pass", "remember"],
+    fields: ["user", "pass", "remember"],
     go: "Sign up",
     links: [["login", "I already have an account"]],
   },
   forgot: {
-    sub: "Type the email you signed up with.",
-    fields: ["email"],
-    go: "Send recovery code",
-    links: [["login", "Back to login"]],
-  },
-  reset: {
-    sub: "Enter the code and a new password.",
-    fields: ["code", "pass"],
+    sub: "Use your recovery code to set a new password.",
+    fields: ["user", "code", "pass"],
     go: "Change password",
     links: [["login", "Back to login"]],
   },
 };
 let mode = "login",
-  recovery = null,
   user = null,
   data = null;
 
@@ -99,74 +92,63 @@ function showAuth(m) {
   document
     .querySelectorAll("[data-f]")
     .forEach((l) => (l.hidden = !c.fields.includes(l.dataset.f)));
-  $("plabel").textContent = m === "reset" ? "New password" : "Password";
+  $("plabel").textContent = m === "forgot" ? "New password" : "Password";
   $("pass").autocomplete = m === "login" ? "current-password" : "new-password";
   $("pass").value = "";
   $("code").value = "";
-  if (m !== "reset") {
-    recovery = null;
-    $("mail").hidden = true;
-  }
   $("alinks").innerHTML = c.links
     .map(([to, t]) => `<button type="button" class="link" data-mode="${to}">${t}</button>`)
     .join("");
 }
 
+const clean = (c) => c.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+// Makes a new code, stores only its hash and shows it once
+async function giveCode(name) {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const code = [...crypto.getRandomValues(new Uint8Array(8))]
+    .map((n) => letters[n % letters.length])
+    .join("");
+  const list = users(),
+    u = list.find((u) => u.name === name);
+  u.codeHash = await hash(u.salt + code);
+  write("expense-users", list);
+  $("rcode").textContent = code.slice(0, 4) + "-" + code.slice(4);
+  $("cdlg").showModal();
+}
+
 $("aform").onsubmit = async (e) => {
   e.preventDefault();
   const name = $("user").value.trim(),
-    email = $("email").value.trim().toLowerCase(),
     pass = $("pass").value,
+    remember = $("remember").checked,
     list = users();
+  const u = list.find((u) => u.name.toLowerCase() === name.toLowerCase());
   if (mode === "login") {
-    const u = list.find((u) => u.name.toLowerCase() === name.toLowerCase());
     if (!u || u.hash !== (await hash(u.salt + pass)))
       return toast("Wrong username or password", true);
-    setSession(u.name, $("remember").checked);
+    setSession(u.name, remember);
     login(u);
+    if (!u.codeHash) await giveCode(u.name);
   } else if (mode === "signup") {
     if (name.length < 3) return toast("Username needs 3 or more letters", true);
-    if (!/^\S+@\S+\.\S+$/.test(email)) return toast("Enter a valid email", true);
     if (pass.length < 6) return toast("Password needs 6 or more characters", true);
+    if (u) return toast("That username is taken", true);
     const salt = String(Math.random()).slice(2),
-      u = { name, email, salt, hash: await hash(salt + pass) };
-    const now = users();
-    if (now.some((x) => x.name.toLowerCase() === name.toLowerCase()))
-      return toast("That username is taken", true);
-    if (now.some((x) => x.email === email)) return toast("That email already has an account", true);
-    write("expense-users", now.concat(u));
-    setSession(u.name, $("remember").checked);
-    login(u);
-    toast("Account created ✓");
-  } else if (mode === "forgot") {
-    const u = list.find((u) => u.email === email);
-    if (!u) return toast("No account uses that email", true);
-    recovery = {
-      email,
-      code: String(Math.floor(100000 + Math.random() * 900000)),
-      until: Date.now() + 6e5,
-      tries: 0,
-    };
-    $("mail").innerHTML =
-      `<div class="mute">📨 DEMO INBOX. No real email is sent.</div><div class="mute">To: ${esc(email)}</div>Hi ${esc(u.name)}, your recovery code is<b>${recovery.code}</b><div class="mute">Valid for 10 minutes.</div>`;
-    $("mail").hidden = false;
-    showAuth("reset");
+      account = { name, salt, hash: await hash(salt + pass) };
+    write("expense-users", users().concat(account));
+    setSession(name, remember);
+    login(account);
+    await giveCode(name);
   } else {
-    if (!recovery || Date.now() > recovery.until || recovery.tries >= 5) {
-      showAuth("forgot");
-      return toast("Code expired. Ask for a new one", true);
-    }
-    if ($("code").value.trim() !== recovery.code) {
-      recovery.tries++;
-      return toast("Wrong code", true);
-    }
+    if (!u || u.codeHash !== (await hash(u.salt + clean($("code").value))))
+      return toast("Wrong username or recovery code", true);
     if (pass.length < 6) return toast("Password needs 6 or more characters", true);
-    const u = list.find((u) => u.email === recovery.email);
     u.hash = await hash(u.salt + pass);
     write("expense-users", list);
-    $("user").value = u.name;
     showAuth("login");
     toast("Password changed. Log in now ✓");
+    await giveCode(u.name);
   }
 };
 
@@ -193,11 +175,10 @@ function login(u) {
   $("app").hidden = false;
   $("dock").hidden = false;
   $("aform").reset();
-  $("mail").hidden = true;
   $("search").value = "";
   $("month").value = today().slice(0, 7);
   $("hello").textContent = `Hi, ${u.name} 👋`;
-  $("who").textContent = `${u.name} · ${u.email}`;
+  $("who").textContent = u.name;
   go("dashboard");
 }
 
@@ -352,6 +333,7 @@ const actions = {
     setSession(null);
     showAuth("login");
   },
+  newcode: () => giveCode(user.name),
   sample: () => {
     const month = today().slice(0, 7),
       day = new Date().getDate();
@@ -407,6 +389,12 @@ $("month").onchange = () => {
   render(true);
 };
 $("search").oninput = () => renderList();
+$("copy").onclick = () =>
+  navigator.clipboard.writeText($("rcode").textContent).then(
+    () => toast("Copied ✓"),
+    () => toast("Select the code and copy it", true),
+  );
+$("cdlg").onclose = () => ($("rcode").textContent = "");
 
 const session = read("expense-session", "sessionStorage") || read("expense-session"),
   found = users().find((u) => u.name === session);

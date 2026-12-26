@@ -4,6 +4,7 @@ A web app to track monthly spending against a budget. Built with plain HTML, CSS
 
 ## Features
 - Sign up, log in and "Remember me"
+- Reset a forgotten password with a recovery code
 - Set and edit a monthly budget, with a warning at 80%
 - Add, edit, delete and search expenses with your own categories
 - Pie chart of spending by category
@@ -20,8 +21,8 @@ Open `index.html` in a browser. No install or build step.
 ## Limitations
 - Data is saved in the browser (localStorage), so it does not sync between devices.
 - Login is for demonstration. A real app needs a server to check passwords.
-- Password recovery is simulated. No email is sent.
+- Without the recovery code, a forgotten password cannot be reset.
 
 ## Next steps
 - Add a backend and database
-- Send real recovery emails
+- Reset passwords by email

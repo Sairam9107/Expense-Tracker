@@ -210,18 +210,18 @@ button:active {
   font-size: 54px;
   animation: drift 5s ease-in-out infinite;
 }
-.mail {
+.code {
+  font:
+    800 28px ui-monospace,
+    monospace;
+  letter-spacing: 3px;
+  color: var(--b);
+  text-align: center;
   border: 1px dashed var(--b);
   border-radius: 20px;
   padding: 14px;
-  margin-bottom: 12px;
-  text-align: left;
-}
-.mail b {
-  font-size: 26px;
-  letter-spacing: 5px;
-  color: var(--b);
-  display: block;
+  margin: 12px 0;
+  user-select: all;
 }
 .top {
   display: flex;
