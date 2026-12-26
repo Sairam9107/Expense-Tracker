@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Smart Expense Tracker</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="floaties" aria-hidden="true">
+      <span style="left: 6%; top: 14%">💰</span><span style="right: 8%; top: 10%">🪙</span
+      ><span style="left: 12%; bottom: 18%">🧾</span><span style="right: 11%; bottom: 28%">💳</span
+      ><span style="left: 3%; top: 52%">📊</span><span style="right: 3%; top: 55%">🐷</span>
+    </div>
+    <main>
+      <section id="auth" class="auth page">
+        <div>
+          <div class="logo" aria-hidden="true">💸</div>
+          <h1>Smart Expense Tracker</h1>
+          <p class="mute" id="asub" style="margin: 4px 0 18px"></p>
+        </div>
+        <div class="card">
+          <div class="mail" id="mail" hidden></div>
+          <form id="aform" novalidate>
+            <label data-f="user"
+              >Username<input id="user" autocomplete="username" maxlength="30"
+            /></label>
+            <label data-f="email"
+              >Email<input id="email" type="email" autocomplete="email" maxlength="80"
+            /></label>
+            <label data-f="code"
+              >6 digit code<input
+                id="code"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="one-time-code"
+            /></label>
+            <label data-f="pass"
+              ><span id="plabel">Password</span><input id="pass" type="password" maxlength="60"
+            /></label>
+            <label data-f="remember" class="check"
+              ><input id="remember" type="checkbox" />Remember me</label
+            >
+            <button class="primary" id="ago"></button>
+          </form>
+          <div id="alinks" style="margin-top: 10px"></div>
+        </div>
+        <p class="mute">
+          Demo login. Accounts are saved only in this browser, so don't use a real password.
+        </p>
+      </section>
+
+      <div id="app" hidden>
+        <div class="top">
+          <div>
+            <h1 id="hello"></h1>
+            <div class="mute" id="ptitle"></div>
+          </div>
+          <div class="acts">
+            <input type="month" id="month" min="2000-01" aria-label="Month" /><button
+              class="primary"
+              data-act="add"
+            >
+              ＋ Add new expense
+            </button>
+          </div>
+        </div>
+        <section id="dashboard" class="page">
+          <div class="card" id="warn" role="alert" hidden></div>
+          <div class="stats">
+            <div class="card">
+              <div class="mute">🧾 Spent this month</div>
+              <div class="big" id="spent"></div>
+              <div class="mute" id="count"></div>
+            </div>
+            <div class="card">
+              <div class="mute">🐷 Budget left</div>
+              <div class="big" id="left"></div>
+              <div class="bar"><i id="meter"></i></div>
+            </div>
+            <div class="card">
+              <div class="mute">🎯 Monthly budget</div>
+              <div class="big" id="budget"></div>
+              <button data-act="budget" style="margin-top: 6px">✏️ Edit budget</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Where your money went</h2>
+            <div class="piebox" id="piebox">
+              <div class="pie" id="pie" role="img" aria-label="Spending by category"></div>
+              <div class="legend" id="legend"></div>
+            </div>
+            <div class="empty" id="nopie"></div>
+          </div>
+        </section>
+        <section id="expenses" class="page" hidden>
+          <div class="card">
+            <input
+              id="search"
+              placeholder="🔍 Search by description or category"
+              aria-label="Search"
+            />
+            <div id="list" style="margin-top: 8px"></div>
+          </div>
+        </section>
+        <section id="account" class="page" hidden>
+          <div class="card">
+            <h2>Your account</h2>
+            <p id="who" style="overflow-wrap: anywhere"></p>
+            <p class="mute" style="margin: 8px 0 14px">Saved only in this browser.</p>
+            <div class="acts">
+              <button data-act="sample">✨ Add sample expenses</button
+              ><button data-act="logout">🚪 Log out</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <nav class="dock" id="dock" hidden aria-label="Pages">
+      <button data-page="dashboard">🏠<small>Home</small></button>
+      <button data-page="expenses">📋<small>Expenses</small></button>
+      <button class="primary" data-act="add" aria-label="Add new expense">＋</button>
+      <button data-page="account">👤<small>Account</small></button>
+      <button data-act="logout">🚪<small>Log out</small></button>
+    </nav>
+    <dialog id="edlg">
+      <form id="eform" novalidate>
+        <h2 id="etitle"></h2>
+        <label>Description<input id="desc" maxlength="60" placeholder="What was it?" /></label>
+        <label
+          >Amount in rupees (₹)<input
+            id="amount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            placeholder="0"
+        /></label>
+        <label
+          >Category<input
+            id="cat"
+            maxlength="24"
+            list="cats"
+            placeholder="Food, Travel or your own"
+        /></label>
+        <datalist id="cats"></datalist>
+        <label>Date<input id="date" type="date" min="2000-01-01" /></label>
+        <div class="acts">
+          <button type="button" data-close>Cancel</button
+          ><button class="primary" id="esave"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="bdlg">
+      <form id="bform" novalidate>
+        <h2>Monthly budget</h2>
+        <label>Amount in rupees (₹)<input id="binput" type="number" min="0" step="1" /></label>
+        <div class="acts">
+          <button type="button" data-close>Cancel</button
+          ><button class="primary">Save budget</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" popover="manual"></div>
+    <script src="script.js"></script>
+  </body>
+</html>
